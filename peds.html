@@ -118,7 +118,7 @@ pre.out{max-height:420px}
 <nav class="topnav" aria-label="도구"><a href="index.html">처음</a><a href="peds.html" aria-current="page">소아 차팅·처방</a><a href="adult.html">성인 차팅·처방</a><a href="calc.html">소아 용량계산기</a><a href="drill.html">소아 증례훈련</a></nav>
 <div class="wrap">
   <header class="btns" style="justify-content:space-between;align-items:flex-end">
-    <div><h1>소아 진료 차팅·처방</h1><p class="lede">증상을 체크하면 EMR 차트(양식 v2)와 체중별 오더가 함께 만들어집니다. 판단·용량은 교과서 1·2권 규칙과 원장님 의원 조건(ceftriaxone 불가, amoxicillin 단독 미보유)을 따릅니다. 환자 정보는 저장하지 않습니다.</p></div>
+    <div><h1>소아 진료 차팅·처방</h1><p class="lede">증상을 체크하면 EMR 차트(양식 v3)와 체중별 오더가 함께 만들어집니다. 판단·용량은 교과서 1·2권 규칙과 원장님 의원 조건(ceftriaxone 불가, amoxicillin 단독 미보유)을 따릅니다. 환자 정보는 저장하지 않습니다.</p></div>
     <button class="btn" id="newpt">새 환자</button>
   </header>
   <section class="panel pt" aria-label="환자">
@@ -888,12 +888,12 @@ function buildEMR2(e,ctx,o,S){
 }
 
 
-// ---------- EMR 양식 v2 렌더 ----------
+// ---------- EMR 양식 v3 렌더 ----------
 const HXC={'알레르기비염':'AR','아토피피부염':'AD','천식':'BA','비염 가족력':'FHx-AR','반복 중이염':'rOM'};
 function partsV2(mode,S,c){
   const g=k=>S[k]||'',has=(k,v)=>Array.isArray(S[k])?S[k].includes(v):S[k]===v,pm=b=>b?'+':'-';
   const cur=[],prev=[],etc=[];
-  const pe={suct:'',fever:false,C:false,Sp:false,R:false,sn:false,st:false,N:false,V:false,D:false,oral:false,urin:false,cond:false,drowsy:false,ln:false,nose:'IT n  bog-  MM-',abd:false,reb:false,br:'clear',ti:false,tx:'',tmr:'N',tml:'N',skin:''};
+  const pe={suct:'',fever:false,C:false,Sp:false,R:false,sn:false,st:false,N:false,V:false,D:false,oral:false,urin:false,cond:false,drowsy:false,ln:false,nose:'IT n  bog-  MM-',abd:false,reb:false,br:'clear',ti:false,tx:'',tmr:'N',tml:'N',tmSet:false,skin:''};
   const fevCode=(f,d)=>f&&f!=='없음'?`F${d?d.replace('일','').replace('+','+')+'d':''} ${f.replace('39 이상','39+').replace('40 이상','40+').replace(/–/g,'-')}`.trim():'F-';
   const crs={'좋아지는 중':'I','그대로':'S','좋아지다 다시 나빠짐':'R'};
   if(mode==='resp'){
@@ -917,7 +917,7 @@ function partsV2(mode,S,c){
     pe.fever=nz2(g('fever'));pe.C=!!cc;pe.Sp=cc==='w'||ct.includes('A')||spu;pe.R=!!rc;pe.sn=has('nose','재채기');pe.st=has('nose','코막힘');
     pe.nose=({'정상':'IT n  bog-  MM-','창백·물컹':'IT p  bog+  MM-','선홍·부종':'IT r  bog-  MM-','중비도 고름':'IT r  bog-  MM+','비후(색 정상)':'IT h  bog-  MM-'})[g('muc')]||'IT n  bog-  MM-';
     if(g('suct')==='시행'){const sx=S.sx||[];pe.suct='Suct: '+[({'적음':'+','보통':'++','많음':'+++'})[g('sAmt')]||'+',({'맑음':'c','흰 점액':'m','노랑·초록':'y','피 섞임':'bl'})[g('sCol')]||'',({'묽음':'thin','끈적':'s','덩어리':'plug'})[g('sVis')]||'',sx.includes('뒤(후비루)에서 많이 나옴')?'pnd':'',sx.includes('한쪽만')?'uni':'',sx.includes('석션 후 코막힘 좋아짐')?'obst↓':''].filter(Boolean).join(' ');}
-    const tm={'정상':'N','발적만':'E','팽륜':'B','삼출액':'OME'};pe.tmr=tm[g('tmr')]||'N';pe.tml=tm[g('tml')]||'N';
+    const tm={'정상':'N','발적만':'E','팽륜':'B','삼출액':'OME'};pe.tmr=tm[g('tmr')]||(pe.fever?'_':'N');pe.tml=tm[g('tml')]||(pe.fever?'_':'N');pe.tmSet=!!(g('tmr')||g('tml'));
     pe.ti=g('throat')==='발적'||g('throat')==='삼출물';pe.tx=g('throat')==='삼출물'?' (ex)':'';pe.ln=g('ln')==='앞목 압통';
     const lu=(S.lung||[]).filter(x=>x!=='clear').map(x=>({'천명':'wh','국소 수포음':'cr','흉곽 함몰':'ret'})[x]);if(lu.length)pe.br=lu.join(', ');
   } else if(mode==='gi'){
@@ -969,11 +969,20 @@ function partsV2(mode,S,c){
     etc.push(`UA(${({'백(bag)':'bag','도뇨':'cath','중간뇨':'cc'})[g('method')]}): LE${pm(g('le')==='양성')} Nit${pm(g('nit')==='양성')} WBC${g('micro')==='농뇨 있음'?'+':g('micro')==='농뇨 없음'?'-':'?'}  Cx${({'결과 전':' pend','음성':' neg','양성(감수성 확인 전)':' pos','ESBL·내성':' ESBL'})[g('culture')]||'-'}  prevUTI${pm(g('prev')==='재발')}  constip${pm(g('constip')==='있음')}`);
     pe.fever=fev&&!(g('afeb')==='해열됨');pe.oral=pe.cond=pe.V=g('appear')==='아파 보임·못 먹음/토함';
   }
+  if(mode!=='resp'&&pe.fever){pe.tmr=pe.tml='_';}
   const sev=(S.sev||[]);if(sev.length)cur.push('! '+sev.map(x=>({'귀 뒤 부종':'postauricular swelling','처짐·기면':'lethargy','호흡곤란·함몰':'resp distress','탈수':'dehydration'})[x]||x).join(', '));
   return {cur,prev,etc,pe};
 }
 // 여러 주호소 → 한 장의 차트
 const PE_DEF={suct:'',nose:'IT n  bog-  MM-',br:'clear',tx:'',tmr:'N',tml:'N',skin:''};
+// v3 머리줄: F3d 38-39 -> F+ 2DA  Tmax38-39  BT_  (F nDA = 열 시작 n일 전, F3d = 2DA)
+function v3head(h,tfb){
+  const m=/^F(?!-)\s*([\d_]+\+?)?d?\s*(.*)$/.exec(h[1]||'');
+  if(!m)return h;
+  let da='_DA';if(m[1]){const p=m[1].endsWith('+');const n=m[1].replace('+','');da=(/^\d+$/.test(n)?(parseInt(n,10)-1):'_')+'DA'+(p?'+':'');}
+  const t=(m[2]||'').replace(/^\+\s*/,'').trim();
+  return [h[0],'F+ '+da,'Tmax'+(t||tfb||'_'),'BT_',...h.slice(2)];
+}
 function assembleV2(P,c){
   const pm=b=>b?'+':'-';
   const ORD=['resp','fever','gi','rash','uti'];
@@ -982,19 +991,25 @@ function assembleV2(P,c){
   const head=(P[0].cur[0]||'').split('  ');
   if(/^D_/.test(head[0]||'')){const o=P.find(p=>!/^D_/.test(f(p,0)));if(o)head[0]=f(o,0);}
   if(/^F-/.test(head[1]||'')){const o=P.find(p=>f(p,1)&&!/^F-/.test(f(p,1)));if(o)head[1]=f(o,1);}
+  const fw=P.flatMap(p=>p.cur).map(l=>/^FWS: Tmax(\S+)/.exec(l)).find(Boolean);
+  const head3=v3head(head,fw&&fw[1]);
   const rcP=P.find(p=>p.mode==='resp')||P.find(p=>p.mode==='fever');
-  const cur=[head.join('  '),rcP?rcP.cur[1]:'R-  C-  Sp-'];
-  P.forEach(p=>p.cur.slice(2).forEach(l=>{if(l&&!cur.includes(l))cur.push(l);}));
-  const pa=P.flatMap(p=>p.prev);const prev=[pa.find(x=>!/^Abx-/.test(x))||pa[0]||'Abx-  cx ok'];
+  const cur=[head3.join('  '),rcP?rcP.cur[1]:'R-  C-  Sp-'];
+  const fluL=[];
+  P.forEach(p=>p.cur.slice(2).forEach(l=>{if(!l||cur.includes(l)||fluL.includes(l))return;if(/^Flu:/.test(l))fluL.push(l);else cur.push(l);}));
+  const pa=P.flatMap(p=>p.prev);const prev=[(pa.find(x=>!/^Abx-/.test(x))||pa[0]||'Abx-  cx ok')+'  Home-  Prev-'];
   const etc=[...new Set(P.flatMap(p=>p.etc))].filter(Boolean);
   const pe={};Object.keys(P[0].pe).forEach(k=>{const v=P.map(p=>p.pe[k]);
     if(typeof v[0]==='boolean')pe[k]=v.some(Boolean);else{const nd=v.find(x=>x!==PE_DEF[k]&&x!=null&&x!==false);pe[k]=nd??(PE_DEF[k]??v[0]);}});
-  const hx=c.hx?c.hx.split(', ').map(x=>HXC[x]||x).join(','):'-';
-  const L=['[현 증상]',...cur,'','[이전 투약]',...prev,'','[기타]',`BW ${c.wt}kg  Hx ${hx}${etc.length?'  '+etc.join('  '):''}`,'',
-  '[신체 진찰]',`Fever ${pm(pe.fever)}`,`C/S/R ${pm(pe.C)}/${pm(pe.Sp)}/${pm(pe.R)}  sn/stuff ${pm(pe.sn)}/${pm(pe.st)}  N ${pm(pe.N)} / V ${pm(pe.V)} / D ${pm(pe.D)}`,
+  const rpTm=P.find(p=>p.pe.tmSet);if(rpTm){pe.tmr=rpTm.pe.tmr;pe.tml=rpTm.pe.tml;}
+  const hx=c.hx?'Hx '+c.hx.split(', ').map(x=>HXC[x]||x).join(','):'Hx-';
+  const expOk=!etc.some(x=>/daycare GE|family sx|travel\/raw/.test(x));
+  const brv=String(pe.br||'clear').replace('wheezing','wh').replace('retraction','ret');
+  const L=['[현 증상]',...cur,'','[이전 투약]',...prev,'','[기타]',`BW ${c.wt}kg  ${hx}${expOk?'  Exp-':''}${etc.length?'  '+etc.join('  '):''}`,'',
+  '[신체 진찰]',`Fever ${pm(pe.fever)}${pe.fever?'  chill -':''}`,`C/S/R ${pm(pe.C)}/${pm(pe.Sp)}/${pm(pe.R)}  sn/stuff ${pm(pe.sn)}/${pm(pe.st)}  N/V/D ${pm(pe.N)}/${pm(pe.V)}/${pm(pe.D)}`,
   'Headache -  Dizziness -',`oral/urination/condition ${pe.oral?'dec':'-'}/${pe.urin?'dec':'-'}/${pe.cond?'dec':'-'}`,`Mental: ${pe.drowsy?'Drowsy':'Alert'}  Pupil: Equal & Reactive`,`C-LN: ${pm(pe.ln)}`,
-  `Nose: ${pe.nose}`,...(pe.suct?[pe.suct]:[]),...(pe.skin?[pe.skin]:[]),`abd pain: ${pm(pe.abd)}  rebound Td: ${pm(pe.reb)}`,'NABS, RHB, s m, murmur-',`breathing: ${pe.br}`,
-  `throat inj Rt ${pm(pe.ti)}/Lt ${pm(pe.ti)}${pe.tx}  PTH Rt -/Lt -`,`TM Rt ${pe.tmr}  Lt ${pe.tml}`];
+  `Nose: ${pe.nose}`,...(pe.suct?[pe.suct]:[]),...(pe.skin?[pe.skin]:[]),`abdominal pain/Td ${pm(pe.abd)}/${pm(pe.reb)}`,`${brv} BS, NABS, RHB s m`,
+  `throat injection ${pm(pe.ti)}/${pm(pe.ti)}${pe.tx}  PTH -/-`,`TM Rt ${pe.tmr}  Lt ${pe.tml}`,...fluL];
   return L.join('\n');
 }
 function renderV2(mode,S,c){return assembleV2([{mode,...partsV2(mode,S,c)}],c);}

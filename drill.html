@@ -86,7 +86,7 @@ details summary{cursor:pointer;font-weight:700}
 <div class="wrap">
 <header>
   <h1>소아 처방 증례 훈련</h1>
-  <p class="lede">EMR 양식 v2 차트를 읽고 처방을 먼저 적은 뒤 정답을 확인합니다. 증례는 매번 새로 만들어지고, 정답은 교과서 1·2권의 규칙과 원장님 의원의 보유 약품·처치 범위(ceftriaxone 근주 불가, amoxicillin 단독 미보유)를 따릅니다.</p>
+  <p class="lede">EMR 양식 v3 차트를 읽고 처방을 먼저 적은 뒤 정답을 확인합니다. 증례는 매번 새로 만들어지고, 정답은 교과서 1·2권의 규칙과 원장님 의원의 보유 약품·처치 범위(ceftriaxone 근주 불가, amoxicillin 단독 미보유)를 따릅니다.</p>
   <div class="bar" id="filters" role="group" aria-label="주호소"></div>
   <div class="bar">
     <label class="tog"><input type="checkbox" id="weak"> 틀린 유형 더 자주</label>
@@ -111,8 +111,10 @@ details summary{cursor:pointer;font-weight:700}
   <section class="panel" aria-label="정답" id="ans"></section>
 </div>
 <details id="statsBox"><summary>유형별 기록</summary><div class="tbl" id="stats"></div><div class="btns" style="margin-top:10px"><button class="btn" id="reset">기록 지우기</button><span class="hint" id="resetMsg"></span></div></details>
-<details><summary>EMR 양식 v2 코드표</summary><pre class="codes">경과   I 좋아짐 · S 그대로 · W 나빠짐 · R 좋아지다 다시 나빠짐
-F      F3d 열 3일째 · F- 없음 · F-(~D3) D3까지 있었음
+<details><summary>EMR 양식 v3 코드표</summary><pre class="codes">머리줄 F+ nDA  열 시작 n일 전 (F3d = 2DA) · Tmax 집 최고체온 · BT 내원 체온 · _ 는 채울 칸
+        Home 집에서 한 것 · Prev 이전 진료 · Exp 노출력 · TM _ 열 환자는 확인 전
+경과   I 좋아짐 · S 그대로 · W 나빠짐 · R 좋아지다 다시 나빠짐
+F      F+ 2DA 열 3일째 · F- 없음 · F-(~D3) D3까지 있었음
 AP     해열제 간격  q4&gt;q8 벌어짐(호전) · q8&gt;q4 짧아짐
 R      c 맑음 · m 흰 점액 · y 노랑·초록 + s 끈적 · pnd 후비루 · uni 한쪽 악취
 C      d 마른 · w 젖은 · b 개짖는 · p 발작성   @L 눕자마자 · N 새벽 · A 아침 가래 · M 식후 · X 운동   3wk 기간
@@ -818,7 +820,7 @@ function buildEMR2(e,ctx,o,S){
 }
 
 
-// ===== 무한 증례 생성기 (EMR 양식 v2) =====
+// ===== 무한 증례 생성기 (EMR 양식 v3) =====
 const RND={
   r:(a,b)=>a+Math.floor(Math.random()*(b-a+1)),
   f:(a,b)=>a+Math.random()*(b-a),
@@ -962,8 +964,15 @@ const ARCH=[
  g:()=>{const p=mkPt(30,96,{sex:'여'});return [p,{sx:['배뇨통'],appear:'좋아 보임',local:'여아 외음부 발적',method:'중간뇨',le:'음성',nit:'음성',micro:'농뇨 없음',culture:'',abxday:'아직 안 씀',prev:'처음',constip:C(.4)?'있음':'없음',sev:[],_day:R(2,5)}];}}
 ];
 
-// ---------- EMR 양식 v2 렌더 ----------
+// ---------- EMR 양식 v3 렌더 ----------
 const HXC={'알레르기비염':'AR','아토피피부염':'AD','천식':'BA','비염 가족력':'FHx-AR','반복 중이염':'rOM'};
+function v3head(h,tfb){
+  const m=/^F(?!-)\s*([\d_]+\+?)?d?\s*(.*)$/.exec(h[1]||'');
+  if(!m)return h;
+  let da='_DA';if(m[1]){const p=m[1].endsWith('+');const n=m[1].replace('+','');da=(/^\d+$/.test(n)?(parseInt(n,10)-1):'_')+'DA'+(p?'+':'');}
+  const t=(m[2]||'').replace(/^\+\s*/,'').trim();
+  return [h[0],'F+ '+da,'Tmax'+(t||tfb||'_'),'BT_',...h.slice(2)];
+}
 function renderV2(mode,S,c){
   const g=k=>S[k]||'',has=(k,v)=>Array.isArray(S[k])?S[k].includes(v):S[k]===v,pm=b=>b?'+':'-';
   const cur=[],prev=[],etc=[];
@@ -1040,13 +1049,20 @@ function renderV2(mode,S,c){
     etc.push(`UA(${({'백(bag)':'bag','도뇨':'cath','중간뇨':'cc'})[g('method')]}): LE${pm(g('le')==='양성')} Nit${pm(g('nit')==='양성')} WBC${g('micro')==='농뇨 있음'?'+':g('micro')==='농뇨 없음'?'-':'?'}  Cx${({'결과 전':' pend','음성':' neg','양성(감수성 확인 전)':' pos','ESBL·내성':' ESBL'})[g('culture')]||'-'}  prevUTI${pm(g('prev')==='재발')}  constip${pm(g('constip')==='있음')}`);
     pe.fever=fev&&!(g('afeb')==='해열됨');pe.oral=pe.cond=pe.V=g('appear')==='아파 보임·못 먹음/토함';
   }
+  if(mode!=='resp'&&pe.fever){pe.tmr=pe.tml='_';}
+  if(mode==='resp'&&pe.fever){if(!g('tmr'))pe.tmr='_';if(!g('tml'))pe.tml='_';}
   const sev=(S.sev||[]);if(sev.length)cur.push('! '+sev.map(x=>({'귀 뒤 부종':'postauricular swelling','처짐·기면':'lethargy','호흡곤란·함몰':'resp distress','탈수':'dehydration'})[x]||x).join(', '));
-  const hx=c.hx?c.hx.split(', ').map(x=>HXC[x]||x).join(','):'-';
-  const L=['[현 증상]',...cur,'','[이전 투약]',...prev,'','[기타]',`BW ${c.wt}kg  Hx ${hx}${etc.length?'  '+etc.join('  '):''}`,'',
-  '[신체 진찰]',`Fever ${pm(pe.fever)}`,`C/S/R ${pm(pe.C)}/${pm(pe.Sp)}/${pm(pe.R)}  sn/stuff ${pm(pe.sn)}/${pm(pe.st)}  N ${pm(pe.N)} / V ${pm(pe.V)} / D ${pm(pe.D)}`,
+  const fw=cur.map(l=>/^FWS: Tmax(\S+)/.exec(l)).find(Boolean);
+  const h3=v3head((cur[0]||'').split('  '),fw&&fw[1]);cur[0]=h3.join('  ');
+  const fluL=cur.filter(l=>/^Flu:/.test(l));const cur2=cur.filter(l=>!/^Flu:/.test(l));
+  const hx=c.hx?'Hx '+c.hx.split(', ').map(x=>HXC[x]||x).join(','):'Hx-';
+  const expOk=!etc.some(x=>/daycare GE|family sx|travel\/raw/.test(x));
+  const brv=String(pe.br||'clear').replace('wheezing','wh').replace('retraction','ret');
+  const L=['[현 증상]',...cur2,'','[이전 투약]',...prev.map(x=>x+'  Home-  Prev-'),'','[기타]',`BW ${c.wt}kg  ${hx}${expOk?'  Exp-':''}${etc.length?'  '+etc.join('  '):''}`,'',
+  '[신체 진찰]',`Fever ${pm(pe.fever)}${pe.fever?'  chill -':''}`,`C/S/R ${pm(pe.C)}/${pm(pe.Sp)}/${pm(pe.R)}  sn/stuff ${pm(pe.sn)}/${pm(pe.st)}  N/V/D ${pm(pe.N)}/${pm(pe.V)}/${pm(pe.D)}`,
   'Headache -  Dizziness -',`oral/urination/condition ${pe.oral?'dec':'-'}/${pe.urin?'dec':'-'}/${pe.cond?'dec':'-'}`,`Mental: ${pe.drowsy?'Drowsy':'Alert'}  Pupil: Equal & Reactive`,`C-LN: ${pm(pe.ln)}`,
-  `Nose: ${pe.nose}`,...(pe.skin?[pe.skin]:[]),`abd pain: ${pm(pe.abd)}  rebound Td: ${pm(pe.reb)}`,'NABS, RHB, s m, murmur-',`breathing: ${pe.br}`,
-  `throat inj Rt ${pm(pe.ti)}/Lt ${pm(pe.ti)}${pe.tx}  PTH Rt -/Lt -`,`TM Rt ${pe.tmr}  Lt ${pe.tml}`];
+  `Nose: ${pe.nose}`,...(pe.skin?[pe.skin]:[]),`abdominal pain/Td ${pm(pe.abd)}/${pm(pe.reb)}`,`${brv} BS, NABS, RHB s m`,
+  `throat injection ${pm(pe.ti)}/${pm(pe.ti)}${pe.tx}  PTH -/-`,`TM Rt ${pe.tmr}  Lt ${pe.tml}`,...fluL];
   return L.join('\n');
 }
 function nz2(v){return !!v&&v!=='없음';}
